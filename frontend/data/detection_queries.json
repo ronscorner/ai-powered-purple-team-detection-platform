@@ -1,0 +1,32 @@
+[
+  {
+    "technique_id": "T1003.001",
+    "query": "FROM events\n| WHERE message.process.name ILIKE '%procdump%' OR message.process.command_line ILIKE '%lsass%' OR message.process.command_line ILIKE '%.dmp%'\n| SELECT timestamp, message.process.name, message.process.command_line, message.actor.user.name, message.device.uid",
+    "tags": ["procdump", "lsass", ".dmp", "credential", "dump"]
+  },
+  {
+    "technique_id": "T1003.001",
+    "query": "FROM events\n| WHERE message.process.name ILIKE '%rundll32.exe%' AND message.process.command_line ILIKE '%comsvcs.dll%' AND message.process.command_line ILIKE '%MiniDump%'\n| SELECT timestamp, message.process.name, message.process.command_line, message.resource.name",
+    "tags": ["rundll32", "comsvcs", "minidump", "lsass", "credential"]
+  },
+  {
+    "technique_id": "T1059.001",
+    "query": "FROM events\n| WHERE message.process.name ILIKE '%powershell%' AND (message.process.command_line ILIKE '%encodedcommand%' OR message.process.command_line ILIKE '%downloadstring%' OR message.process.command_line ILIKE '%iex%')\n| SELECT timestamp, message.process.name, message.process.command_line, message.actor.user.name",
+    "tags": ["powershell", "encodedcommand", "downloadstring", "iex", "script"]
+  },
+  {
+    "technique_id": "T1059.003",
+    "query": "FROM events\n| WHERE message.process.name ILIKE '%cmd.exe%' AND (message.process.command_line ILIKE '%whoami%' OR message.process.command_line ILIKE '%net user%' OR message.process.command_line ILIKE '%net localgroup%')\n| SELECT timestamp, message.process.name, message.process.command_line, message.actor.user.name",
+    "tags": ["cmd.exe", "whoami", "net user", "net localgroup", "recon"]
+  },
+  {
+    "technique_id": "T1087.001",
+    "query": "FROM events\n| WHERE message.process.name ILIKE '%powershell%' AND (message.process.command_line ILIKE '%get-localuser%' OR message.process.command_line ILIKE '%lastlogon%')\n| SELECT timestamp, message.process.name, message.process.command_line, message.actor.user.name",
+    "tags": ["powershell", "get-localuser", "lastlogon", "localuser", "enumeration"]
+  },
+  {
+    "technique_id": "T1105",
+    "query": "FROM events\n| WHERE message.process.command_line ILIKE '%certutil%' OR message.process.command_line ILIKE '%bitsadmin%' OR message.process.command_line ILIKE '%curl%'\n| SELECT timestamp, message.process.name, message.process.command_line, message.dst_endpoint.ip",
+    "tags": ["certutil", "bitsadmin", "curl", "download", "transfer"]
+  }
+]
