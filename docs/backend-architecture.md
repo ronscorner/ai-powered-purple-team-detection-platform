@@ -2,12 +2,29 @@
 
 ## Overview
 
-This platform combines a web UI, server-side API routes, a remote control node, a Windows attack target, Elastic telemetry infrastructure, and OpenAI-assisted KQL generation. The design is intentionally modular so operators can reproduce the lab with their own infrastructure and environment variables rather than hardcoded internal settings.
+This platform combines a web application, backend API routes, a Kali control VM, a Windows target, Elastic telemetry infrastructure, and an AI-assisted KQL generation pipeline. The architecture is modular so operators can reproduce the workflow in their own authorized lab without changing the application code.
 
-## Architecture Flow
+## Architecture Diagram
 
-The overall execution and detection workflow is:
+```mermaid
+flowchart TD
+    UI["User UI"] --> API["Backend API Routes"]
+    API --> KALI["Kali Control VM"]
+    KALI --> WINRM["Evil-WinRM"]
+    WINRM --> WIN["Windows Target"]
+    WIN --> ATOMIC["Atomic Red Team / Invoke-AtomicTest"]
+    ATOMIC --> TELEMETRY["Windows Telemetry"]
+    TELEMETRY --> BEAT["Winlogbeat"]
+    BEAT --> ES["Elasticsearch"]
+    ES --> KIB["Kibana"]
+    ES --> LOGS["Application Log Analysis"]
+    LOGS --> AI["AI Validation + KQL Generation"]
+    AI --> UI
+```
 
+## End-to-End Workflow
+
+```text
 User UI
 -> Backend API
 -> Kali control VM
@@ -17,101 +34,127 @@ User UI
 -> Winlogbeat
 -> Elasticsearch
 -> Detection and log analysis in UI
+```
 
 ## Frontend UI
 
 The frontend is a Next.js application that provides:
 
 - MITRE ATT&CK technique and Atomic test selection
-- an execution console for remote attack orchestration
-- Elastic log review and telemetry inspection
+- an execution console for remote orchestration
+- Elastic telemetry review
 - AI-assisted KQL generation and explanation
 - a detection engineering workspace for analyst iteration
 
-The UI does not execute attacks directly against targets. It delegates that work to backend API routes.
+The UI does not execute attacks directly against targets. It triggers backend routes that manage execution and telemetry retrieval.
 
 ## Backend API Routes
 
-The backend is implemented through server routes in the Next.js app. The major responsibilities are:
+The backend responsibilities are split across server routes:
 
 - `GET /api/atomic-tests`
-  - discovers or caches Atomic Red Team tests available on the Windows target through the remote bridge
+  - discovers or caches available Atomic Red Team tests through the configured execution bridge
 - `POST /api/run-attack`
-  - launches the selected Atomic Red Team test via the Kali control node and WinRM
+  - launches the selected Atomic Red Team test through the Kali-to-Windows path
 - `GET /api/logs`
-  - queries Elasticsearch for telemetry related to the execution window and run marker
+  - retrieves execution-related telemetry from Elasticsearch
 - `POST /api/detection`
-  - generates Elastic KQL using MITRE context, observed telemetry, and deterministic ECS-oriented guardrails
+  - generates Elastic KQL from MITRE context and observed telemetry
 - `POST /api/assistant`
-  - explains telemetry, detections, and MITRE context with OpenAI assistance
+  - explains detections, telemetry, and attack behavior to the analyst
 
-## Kali Control Node
+## Kali Control VM
 
-Kali acts as the AI-controlled operator box. The backend connects to Kali over SSH and uses it as the execution bridge for Windows attack activity.
+The Kali control VM is the operator bridge used by the backend.
 
-Typical Kali responsibilities include:
+Typical responsibilities:
 
-- running `evil-winrm`
-- running `nmap`
-- running `curl`
-- running custom Atomic execution helpers
-- acting as the control node for operator automation
+- receive SSH commands from the backend
+- launch `evil-winrm`
+- run tools such as `nmap` and `curl`
+- host orchestration helpers for controlled attack execution
 
-Optional AI remote-control tooling can be layered on top of this model:
+This role is intentionally generic and open-source friendly. It can also support agent-style SSH control workflows for AI-assisted operation.
 
-- Talos or Talon-style agent workflows
-- MCP SSH workflows
-- Claude or Codex automation that executes commands on Kali over SSH
+## Evil-WinRM Workflow
 
-This should remain generic and open-source friendly. Do not hardcode credentials or private infrastructure references in the public project.
+The current Windows execution path is:
 
-## Windows Target
-
-The Windows target is the current supported execution endpoint. The backend never attacks it directly from the UI host. Instead, the request path is:
-
+```text
 Backend API
 -> SSH to Kali
--> `evil-winrm`
+-> evil-winrm
 -> Windows PowerShell
--> `Invoke-AtomicTest`
+-> Invoke-AtomicTest
+```
 
-The Windows target is responsible for:
+This preserves a realistic operator path while keeping execution logic separate from the frontend.
 
-- running the Atomic Red Team test
-- generating telemetry through Windows logging and optional Sysmon
-- forwarding telemetry through Winlogbeat into Elasticsearch
+## Atomic Red Team Execution
+
+Atomic Red Team provides the technique-aligned test content used for validation.
+
+Execution flow:
+
+1. The user selects a technique and test.
+2. The backend triggers remote execution.
+3. The Windows target runs `Invoke-AtomicTest`.
+4. The resulting telemetry is collected into Elastic.
+5. That telemetry becomes the input for KQL generation and analyst review.
+
+## Windows Telemetry Flow
+
+The current telemetry model is:
+
+```text
+Windows event sources / optional Sysmon
+-> Winlogbeat
+-> Elasticsearch
+-> Kibana for manual validation
+-> Application log retrieval and analysis
+```
+
+The application treats Elasticsearch as the telemetry source of record. Kibana is the companion interface for manual validation.
 
 ## Elasticsearch and Kibana
 
-Elasticsearch is the telemetry backend for the platform. The application queries the Elasticsearch API to collect logs related to each attack execution and then presents those logs in the UI. Kibana is used as the parallel analyst validation interface for manual log review, field inspection, and rule testing.
+Elasticsearch stores the telemetry generated during attack execution. Kibana can be used to:
 
-Primary roles:
+- validate ingestion
+- inspect ECS field mappings
+- test KQL manually
+- compare UI results with direct Elastic observations
 
-- Elasticsearch stores attack telemetry
-- Kibana supports manual validation and exploration
-- the app consumes Elasticsearch search results for log analysis and KQL generation
+The application queries Elasticsearch directly and presents filtered telemetry in the UI.
 
-## OpenAI-Assisted Detection Generation
+## AI-Assisted Detection Generation
 
-The OpenAI-assisted layer is used for two main jobs:
+The AI-assisted detection layer is responsible for turning ATT&CK context and observed signals into reusable KQL.
 
-- refining attack-relevant telemetry selection
-- generating or explaining Elastic KQL detections
+Design goals:
 
-The design goal is not to let AI invent arbitrary logic. Instead, the system combines:
+- generate KQL rather than vendor-specific pipeline syntax
+- prefer ECS-style fields
+- explain the logic in analyst-friendly language
+- keep detections aligned to observed behavior and MITRE technique intent
 
-- MITRE ATT&CK context
-- observed telemetry
-- ECS-style field expectations
-- deterministic validation rules
+## AI Validation Pipeline
 
-The result is a public-safe detection engineering workflow aimed at Elastic and Kibana rather than vendor-specific query languages.
+The AI validation pipeline helps refine telemetry relevance before detection guidance is surfaced:
+
+1. Execution-related logs are retrieved from Elasticsearch.
+2. Signals are normalized for downstream analysis.
+3. AI can help identify which logs are most relevant to the selected behavior.
+4. Detection generation uses those signals plus MITRE context.
+5. The resulting KQL and explanation are shown to the analyst in the UI.
 
 ## Current Support Boundary
 
 Current implementation support:
 
 - Windows attack execution through Atomic Red Team over Evil-WinRM
+- Elastic and Kibana telemetry review
+- KQL generation for Elastic workflows
 
 Not yet implemented:
 
@@ -119,4 +162,4 @@ Not yet implemented:
 - Linux Atomic execution workflows
 - Linux telemetry routing into Elastic
 
-Those items belong to the documented roadmap rather than the current support claim.
+Those items belong to the roadmap rather than the current support claim.

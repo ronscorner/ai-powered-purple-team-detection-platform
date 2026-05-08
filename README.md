@@ -1,99 +1,230 @@
-# AI-Assisted Detection Engineering Platform for Elastic/Kibana
+# AI-Powered Purple Team Detection Platform
 
-This project is a public-safe detection engineering lab that connects attack simulation, Elastic telemetry collection, KQL generation, and AI-assisted analysis in a single workflow. The application UI lives in [frontend/README.md](</E:/ai project/ai purple lab - Copy/frontend/README.md>), while this repository-level README explains the overall lab architecture and setup model for the public GitHub version.
+An Elastic and KQL-focused platform for running controlled MITRE ATT&CK validations, collecting telemetry, and generating explainable detections with AI assistance.
+
+The repository includes the full application codebase in [frontend/](frontend/) and supporting documentation in [docs/](docs/).
 
 ## Project Overview
 
-The platform is designed for purple-team validation and detection engineering against an authorized Windows lab target. A Next.js UI lets an operator select a MITRE ATT&CK technique and Atomic Red Team test, trigger remote execution through a Kali control node, retrieve telemetry from Elasticsearch, and generate Elastic KQL detections with OpenAI-assisted reasoning.
+This project connects purple-team attack execution with Elastic telemetry analysis and AI-assisted detection engineering. The current implementation is centered on authorized Windows lab environments where Atomic Red Team tests are executed through a Kali control node, telemetry is shipped into Elasticsearch and reviewed in Kibana, and the application generates ECS-aligned KQL from the resulting evidence.
 
-Current version supports:
+Current support:
 
 - Windows target attack execution using Atomic Red Team over Evil-WinRM
+- Elastic and Kibana telemetry review
+- MITRE ATT&CK-aligned KQL generation
+- AI-assisted log interpretation and detection guidance
 
-Planned and extensible support:
+## Feature List
 
-- Linux target execution through SSH
-- Linux Atomic Red Team tests
-- Linux auditd and Sysmon for Linux telemetry
-- Linux logs into Elastic
+- MITRE ATT&CK technique and Atomic test selection from the web UI
+- Remote execution workflow routed through a Kali control VM
+- Windows attack execution through PowerShell and `Invoke-AtomicTest`
+- Elastic telemetry retrieval from Elasticsearch
+- Kibana-friendly KQL generation using ECS-style fields
+- AI-assisted analyst explanations and validation guidance
+- Detection workflow designed for repeatable purple-team use
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    A["User UI"] --> B["Backend API"]
+    B --> C["Kali Control VM"]
+    C --> D["Evil-WinRM"]
+    D --> E["Windows Target"]
+    E --> F["Atomic Red Team / Invoke-AtomicTest"]
+    F --> G["Windows Telemetry"]
+    G --> H["Winlogbeat"]
+    H --> I["Elasticsearch"]
+    I --> J["Kibana"]
+    I --> K["Log Analysis in UI"]
+    B --> L["AI-Assisted Detection Generation"]
+    K --> L
+    L --> M["Elastic KQL Output"]
+```
+
+## Backend Workflow
+
+The backend workflow is designed to keep execution, telemetry collection, and AI reasoning separate but connected:
+
+1. A user selects a MITRE ATT&CK technique and Atomic Red Team test in the UI.
+2. The app calls backend API routes in the Next.js server layer.
+3. The backend connects to the Kali control VM over SSH.
+4. Kali launches `evil-winrm` to reach the Windows target.
+5. The Windows target runs `Invoke-AtomicTest` for the selected technique.
+6. Windows telemetry is produced by native logs and optional Sysmon.
+7. Winlogbeat ships telemetry into Elasticsearch.
+8. The app queries Elasticsearch for execution-related telemetry.
+9. The AI-assisted detection layer generates and explains KQL based on MITRE context and retrieved signals.
+10. The UI presents telemetry, analyst guidance, and reusable KQL.
 
 ## Backend Architecture
 
-The end-to-end flow is:
+Core backend responsibilities:
 
-User UI
--> Backend API
--> Kali control VM
--> Evil-WinRM to Windows target
--> Atomic Red Team execution
--> Windows telemetry
+- `GET /api/atomic-tests`
+  - discovers or caches Atomic Red Team tests available through the configured remote execution path
+- `POST /api/run-attack`
+  - launches the selected Atomic Red Team test through the Kali-to-Windows workflow
+- `GET /api/logs`
+  - retrieves execution-related telemetry from Elasticsearch
+- `POST /api/detection`
+  - builds Elastic KQL using MITRE context, observed telemetry, and deterministic validation
+- `POST /api/assistant`
+  - explains telemetry, detections, and attack behavior in analyst-friendly language
+
+Detailed architecture notes are in [docs/backend-architecture.md](docs/backend-architecture.md).
+
+## MITRE Attack Execution Overview
+
+The current attack execution model is:
+
+```text
+User selects MITRE ATT&CK technique
+-> User selects Atomic Red Team test
+-> Backend API launches execution
+-> SSH to Kali control VM
+-> Kali runs evil-winrm
+-> Windows PowerShell session starts
+-> Invoke-AtomicTest executes
+-> Windows telemetry is generated
+-> Winlogbeat ships telemetry to Elasticsearch
+-> UI queries Elastic and generates KQL
+```
+
+This keeps the execution model explicit and reproducible for purple-team validation.
+
+## Kali Control VM
+
+The Kali control VM acts as the operator bridge between the app backend and the Windows target.
+
+Typical responsibilities:
+
+- receive SSH commands from the backend
+- run `evil-winrm`
+- run validation tools such as `curl` and `nmap`
+- host helper scripts or orchestration wrappers for controlled execution
+
+The Kali node can also be integrated with generic AI-controlled SSH workflows, including agent-style execution patterns and MCP-based SSH control.
+
+## Evil-WinRM Workflow
+
+The current Windows execution path depends on Evil-WinRM:
+
+```text
+Backend API
+-> SSH to Kali
+-> evil-winrm
+-> Windows PowerShell
+-> Invoke-AtomicTest
+```
+
+This allows the project to treat Kali as the operator box while keeping attack execution on the target system.
+
+## Atomic Red Team Execution
+
+Atomic Red Team provides the technique-level test content used for ATT&CK validation.
+
+In the current implementation:
+
+- the user chooses a technique and test
+- the backend triggers `Invoke-AtomicTest`
+- the Windows target runs the relevant PowerShell-driven test
+- resulting telemetry becomes the basis for Elastic review and KQL generation
+
+## Elasticsearch and Kibana Telemetry Flow
+
+Telemetry flow:
+
+```text
+Windows logs / Sysmon
 -> Winlogbeat
 -> Elasticsearch
--> Detection and log analysis in UI
+-> Kibana for manual validation
+-> Application log retrieval and analysis
+```
 
-The major backend components are:
+Elasticsearch is the system of record for telemetry retrieval. Kibana is the companion analyst surface for manual validation, field inspection, and query testing.
 
-- Frontend UI: Next.js application for ATT&CK navigation, execution control, telemetry review, and KQL display
-- Backend API routes: server-side routes that discover Atomic tests, launch executions, query Elasticsearch, and call OpenAI for KQL generation
-- Kali control node: AI-controlled operator box used as the remote execution bridge
-- Windows target: lab endpoint where Atomic Red Team tests run through PowerShell and WinRM
-- Elasticsearch and Kibana: telemetry storage and validation layer
-- OpenAI-assisted detection generation: AI layer that converts observed behavior and MITRE context into ECS-oriented KQL
+## AI-Assisted Detection Generation
 
-More detail is in [docs/backend-architecture.md](</E:/ai project/ai purple lab - Copy/docs/backend-architecture.md>).
+The detection layer uses AI to turn ATT&CK context and observed telemetry into reusable Elastic detections.
 
-## Lab Topology
+The AI generation goal is to produce:
 
-Recommended lab layout:
+- KQL instead of vendor-specific pipeline syntax
+- ECS-aligned field usage such as `process.name`, `process.command_line`, `host.name`, `source.ip`, and `destination.ip`
+- concise analyst-facing explanations of what the query is looking for
 
-- `Kali control VM`
-- `Windows target VM`
-- `Elastic/Kibana VM`
+## AI Validation Pipeline
 
-Network assumptions:
+The AI-assisted validation pipeline is designed to refine relevance rather than replace analyst review:
 
-- all VMs are on the same host-only or internal lab network
-- static IPs are recommended for repeatable automation
-- example IP values are placeholders only and should be replaced in your own lab
+1. The app retrieves telemetry from Elasticsearch.
+2. Signals are normalized for downstream reasoning.
+3. AI helps identify the most relevant logs for the selected ATT&CK behavior.
+4. The detection layer generates or improves KQL from those signals.
+5. The UI presents both the telemetry context and the generated KQL for analyst review.
 
-Illustrative placeholders:
+## Screenshots
 
-- `KALI_IP=10.50.0.10`
-- `WINDOWS_TARGET_IP=10.50.0.20`
-- `ELASTIC_IP=10.50.0.40`
+Suggested screenshot assets for the public repository:
 
-Full setup guidance is in [docs/lab-setup.md](</E:/ai project/ai purple lab - Copy/docs/lab-setup.md>).
+| Placeholder | Purpose |
+| --- | --- |
+| `docs/images/dashboard-overview.png` | Main platform landing view |
+| `docs/images/attack-execution-console.png` | Remote execution console and run output |
+| `docs/images/log-analysis-view.png` | Elastic telemetry review panel |
+| `docs/images/detection-query-panel.png` | Generated KQL and analyst guidance |
+| `docs/images/backend-architecture-diagram.png` | Optional rendered architecture diagram |
 
-## Windows Attack Support
+These are placeholders for future documentation assets and do not affect the application codebase.
 
-The current supported execution path is:
+## Setup Overview
 
-- Backend connects to Kali over SSH
-- Kali runs `evil-winrm` against the Windows target
-- Windows PowerShell loads `Invoke-AtomicRedTeam`
-- `Invoke-AtomicTest` executes the selected ATT&CK test
-- Windows telemetry is generated
-- Winlogbeat ships telemetry into Elasticsearch
-- The app queries Elasticsearch and generates KQL for review in the UI
+High-level setup flow:
 
-This is the only implemented attack execution path in the current public version.
+1. Provision a Kali control VM, a Windows target VM, and an Elastic/Kibana VM.
+2. Put all systems on the same isolated lab network.
+3. Configure SSH access to Kali.
+4. Enable WinRM on Windows.
+5. Install Atomic Red Team, Winlogbeat, and optional Sysmon on Windows.
+6. Point Winlogbeat at Elasticsearch.
+7. Configure the app environment variables.
+8. Start the app from `frontend/`.
+
+Lab setup details are in [docs/lab-setup.md](docs/lab-setup.md).
+
+## Roadmap
+
+- Expand documentation and screenshots for public GitHub use
+- Improve lab deployment repeatability
+- Add richer Kibana validation examples
+- Add detection content export and sharing workflows
+- Extend support for more ATT&CK execution paths
 
 ## Linux Support Roadmap
 
 Linux execution is not implemented in the current version.
 
-To support Linux attacks in future code, the platform should add:
+Future work should add:
 
 - `LINUX_TARGET_IP`
 - `LINUX_TARGET_USER`
-- `LINUX_TARGET_SSH_KEY` or password-based auth
+- `LINUX_TARGET_SSH_KEY` or password-based authentication
 - a backend route for Linux execution
-- an attack router that chooses Windows techniques for Evil-WinRM and Linux techniques for SSH
-- Linux telemetry collection via `auditd`, Sysmon for Linux, and Elastic Agent or Filebeat
+- an attack router that chooses:
+  - Windows technique -> Evil-WinRM
+  - Linux technique -> SSH
+- Linux telemetry collection via:
+  - `auditd`
+  - Sysmon for Linux
+  - Elastic Agent or Filebeat
 
 ## Environment Variables
 
-Suggested public-safe configuration variables:
+Common public configuration variables:
 
 - `KALI_SSH_HOST`
 - `KALI_SSH_USER`
@@ -101,9 +232,6 @@ Suggested public-safe configuration variables:
 - `WINDOWS_TARGET_IP`
 - `WINDOWS_TARGET_USER`
 - `WINDOWS_TARGET_PASSWORD`
-- `LINUX_TARGET_IP`
-- `LINUX_TARGET_USER`
-- `LINUX_TARGET_SSH_KEY_PATH`
 - `ELASTICSEARCH_URL`
 - `ELASTICSEARCH_USERNAME`
 - `ELASTICSEARCH_PASSWORD`
@@ -111,7 +239,7 @@ Suggested public-safe configuration variables:
 - `KIBANA_URL`
 - `OPENAI_API_KEY`
 
-The current app code also uses bridge-oriented variables such as:
+The current app also supports bridge-oriented names such as:
 
 - `EXECUTION_BRIDGE_HOST`
 - `EXECUTION_BRIDGE_USER`
@@ -120,20 +248,25 @@ The current app code also uses bridge-oriented variables such as:
 - `WINRM_TARGET_PASSWORD`
 - `ATOMIC_RED_TEAM_MODULE_PATH`
 
-See [.env.example](</E:/ai project/ai purple lab - Copy/.env.example>) for a starter template.
+See [.env.example](.env.example) for a starter template.
 
-## Setup Steps
+## Contribution
 
-1. Build three authorized lab VMs: Kali control, Windows target, and Elastic/Kibana.
-2. Put them on the same host-only or internal network.
-3. Configure SSH access to Kali.
-4. Enable WinRM on the Windows target and install Atomic Red Team prerequisites.
-5. Install Winlogbeat on Windows and point it at Elasticsearch.
-6. Verify telemetry appears in Kibana.
-7. Fill in the environment variables from `.env.example`.
-8. Start the Next.js app from `frontend/`.
-9. Use the UI to select a technique, run an Atomic test, collect logs, and review generated KQL.
+Contributions are welcome, especially in these areas:
 
-## Safety / Legal Disclaimer
+- documentation improvements
+- Elastic/KQL detection content
+- lab automation and setup reproducibility
+- telemetry enrichment and validation
+- Linux support planning and implementation
+
+When contributing:
+
+1. Open an issue or discussion describing the change.
+2. Keep execution logic changes clearly scoped and documented.
+3. Prefer environment-driven configuration over hardcoded infrastructure details.
+4. Preserve the Elastic and KQL-focused direction of the project.
+
+## Security Disclaimer
 
 This project is intended only for authorized lab environments, purple-team validation, and detection engineering research. Do not run attack simulations against systems you do not own or have explicit permission to test.
