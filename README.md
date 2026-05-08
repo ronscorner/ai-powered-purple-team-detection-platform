@@ -6,18 +6,18 @@ The repository includes the full application codebase in [frontend/](frontend/) 
 
 ## Project Overview
 
-This project connects purple-team attack execution with Elastic telemetry analysis and AI-assisted detection engineering. The current implementation is centered on authorized Windows lab environments where Atomic Red Team tests are executed through a Kali control node, telemetry is shipped into Elasticsearch and reviewed in Kibana, and the application generates ECS-aligned KQL from the resulting evidence.
+This project connects purple-team attack execution with Elastic telemetry analysis and AI-assisted detection engineering. The current implementation is centered on authorized Windows lab environments where Red Canary Atomic Red Team tests are executed through a Kali control node, telemetry is shipped into Elasticsearch and reviewed in Kibana, and the application generates ECS-aligned KQL from the resulting evidence.
 
 Current support:
 
-- Windows target attack execution using Atomic Red Team over Evil-WinRM
+- Windows target attack execution using Red Canary Atomic Red Team over Evil-WinRM
 - Elastic and Kibana telemetry review
 - MITRE ATT&CK-aligned KQL generation
 - AI-assisted log interpretation and detection guidance
 
 ## Feature List
 
-- MITRE ATT&CK technique and Atomic test selection from the web UI
+- MITRE ATT&CK technique and Red Canary Atomic Red Team test selection from the web UI
 - Remote execution workflow routed through a Kali control VM
 - Windows attack execution through PowerShell and `Invoke-AtomicTest`
 - Elastic telemetry retrieval from Elasticsearch
@@ -33,7 +33,7 @@ flowchart LR
     B --> C["Kali Control VM"]
     C --> D["Evil-WinRM"]
     D --> E["Windows Target"]
-    E --> F["Atomic Red Team / Invoke-AtomicTest"]
+    E --> F["Red Canary Atomic Red Team / Invoke-AtomicTest"]
     F --> G["Windows Telemetry"]
     G --> H["Winlogbeat"]
     H --> I["Elasticsearch"]
@@ -48,11 +48,11 @@ flowchart LR
 
 The backend workflow is designed to keep execution, telemetry collection, and AI reasoning separate but connected:
 
-1. A user selects a MITRE ATT&CK technique and Atomic Red Team test in the UI.
+1. A user selects a MITRE ATT&CK technique and Red Canary Atomic Red Team test in the UI.
 2. The app calls backend API routes in the Next.js server layer.
 3. The backend connects to the Kali control VM over SSH.
 4. Kali launches `evil-winrm` to reach the Windows target.
-5. The Windows target runs `Invoke-AtomicTest` for the selected technique.
+5. The Windows target runs a Red Canary Atomic Red Team test through `Invoke-AtomicTest` for the selected technique.
 6. Windows telemetry is produced by native logs and optional Sysmon.
 7. Winlogbeat ships telemetry into Elasticsearch.
 8. The app queries Elasticsearch for execution-related telemetry.
@@ -64,9 +64,9 @@ The backend workflow is designed to keep execution, telemetry collection, and AI
 Core backend responsibilities:
 
 - `GET /api/atomic-tests`
-  - discovers or caches Atomic Red Team tests available through the configured remote execution path
+  - discovers or caches Red Canary Atomic Red Team tests available through the configured remote execution path
 - `POST /api/run-attack`
-  - launches the selected Atomic Red Team test through the Kali-to-Windows workflow
+  - launches the selected Red Canary Atomic Red Team test through the Kali-to-Windows workflow
 - `GET /api/logs`
   - retrieves execution-related telemetry from Elasticsearch
 - `POST /api/detection`
@@ -82,7 +82,7 @@ The current attack execution model is:
 
 ```text
 User selects MITRE ATT&CK technique
--> User selects Atomic Red Team test
+-> User selects Red Canary Atomic Red Team test
 -> Backend API launches execution
 -> SSH to Kali control VM
 -> Kali runs evil-winrm
@@ -124,7 +124,7 @@ This allows the project to treat Kali as the operator box while keeping attack e
 
 ## Atomic Red Team Execution
 
-Atomic Red Team provides the technique-level test content used for ATT&CK validation.
+Red Canary Atomic Red Team provides the technique-level test content used for ATT&CK validation.
 
 In the current implementation:
 
@@ -157,6 +157,20 @@ The AI generation goal is to produce:
 - ECS-aligned field usage such as `process.name`, `process.command_line`, `host.name`, `source.ip`, and `destination.ip`
 - concise analyst-facing explanations of what the query is looking for
 
+## Why the AI Assistant Matters
+
+The assistant is designed to help analysts move faster from ATT&CK technique selection to useful detection content without replacing analyst judgment.
+
+Practical benefits:
+
+- explains suspicious behavior in clear analyst-facing language
+- highlights which telemetry is most relevant to the selected technique or test
+- helps connect execution evidence to ECS-aligned fields
+- turns observed behavior into draft KQL that can be reviewed and refined
+- supports iterative detection engineering rather than one-shot query generation
+
+The goal is to reduce the time between attack validation, telemetry review, and usable detection logic while keeping the analyst in control of the final query.
+
 ## AI Validation Pipeline
 
 The AI-assisted validation pipeline is designed to refine relevance rather than replace analyst review:
@@ -169,17 +183,19 @@ The AI-assisted validation pipeline is designed to refine relevance rather than 
 
 ## Screenshots
 
-Suggested screenshot assets for the public repository:
+Dashboard overview:
 
-| Placeholder | Purpose |
-| --- | --- |
-| `docs/images/dashboard-overview.png` | Main platform landing view |
-| `docs/images/attack-execution-console.png` | Remote execution console and run output |
-| `docs/images/log-analysis-view.png` | Elastic telemetry review panel |
-| `docs/images/detection-query-panel.png` | Generated KQL and analyst guidance |
-| `docs/images/backend-architecture-diagram.png` | Optional rendered architecture diagram |
+![Dashboard overview](docs/images/dashboard-overview.png)
 
-These are placeholders for future documentation assets and do not affect the application codebase.
+MITRE ATT&CK matrix and Atomic Red Team coverage view:
+
+![MITRE ATT&CK matrix and Atomic Red Team coverage](docs/images/mitre-atomic-tests.png)
+
+Planned future additions:
+
+- remote execution console screenshot
+- Elastic telemetry review screenshot
+- generated KQL and assistant guidance screenshot
 
 ## Setup Overview
 
@@ -189,7 +205,7 @@ High-level setup flow:
 2. Put all systems on the same isolated lab network.
 3. Configure SSH access to Kali.
 4. Enable WinRM on Windows.
-5. Install Atomic Red Team, Winlogbeat, and optional Sysmon on Windows.
+5. Install Red Canary Atomic Red Team, Winlogbeat, and optional Sysmon on Windows.
 6. Point Winlogbeat at Elasticsearch.
 7. Configure the app environment variables.
 8. Start the app from `frontend/`.

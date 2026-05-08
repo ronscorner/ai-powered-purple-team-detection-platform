@@ -66,7 +66,7 @@ Recommended setup steps:
 
 1. Enable WinRM.
 2. Create a dedicated lab user.
-3. Install Atomic Red Team and `Invoke-AtomicRedTeam`.
+3. Install Red Canary Atomic Red Team and `Invoke-AtomicRedTeam`.
 4. Install Sysmon if deeper telemetry is desired.
 5. Install Winlogbeat.
 6. Point Winlogbeat at Elasticsearch.
@@ -110,7 +110,7 @@ Application behavior:
 2. Put them on the same isolated network.
 3. Configure SSH on Kali.
 4. Configure WinRM on Windows.
-5. Install Atomic Red Team dependencies on Windows.
+5. Install Red Canary Atomic Red Team dependencies on Windows.
 6. Install and configure Winlogbeat.
 7. Stand up Elasticsearch and Kibana.
 8. Configure the application environment variables.
@@ -120,7 +120,7 @@ Application behavior:
 
 Current version supports:
 
-- Windows target attack execution using Atomic Red Team over Evil-WinRM
+- Windows target attack execution using Red Canary Atomic Red Team over Evil-WinRM
 
 Planned and extensible support:
 

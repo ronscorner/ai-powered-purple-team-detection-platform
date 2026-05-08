@@ -2,7 +2,7 @@
 
 ## Overview
 
-This platform combines a web application, backend API routes, a Kali control VM, a Windows target, Elastic telemetry infrastructure, and an AI-assisted KQL generation pipeline. The architecture is modular so operators can reproduce the workflow in their own authorized lab without changing the application code.
+This platform combines a web application, backend API routes, a Kali control VM, a Windows target, Elastic telemetry infrastructure, and an AI-assisted KQL generation pipeline. The architecture is modular so operators can reproduce the workflow in their own authorized lab without changing the application code. The current Windows attack path is built around Red Canary Atomic Red Team test content.
 
 ## Architecture Diagram
 
@@ -12,7 +12,7 @@ flowchart TD
     API --> KALI["Kali Control VM"]
     KALI --> WINRM["Evil-WinRM"]
     WINRM --> WIN["Windows Target"]
-    WIN --> ATOMIC["Atomic Red Team / Invoke-AtomicTest"]
+    WIN --> ATOMIC["Red Canary Atomic Red Team / Invoke-AtomicTest"]
     ATOMIC --> TELEMETRY["Windows Telemetry"]
     TELEMETRY --> BEAT["Winlogbeat"]
     BEAT --> ES["Elasticsearch"]
@@ -29,7 +29,7 @@ User UI
 -> Backend API
 -> Kali control VM
 -> Evil-WinRM to Windows target
--> Atomic Red Team execution
+-> Red Canary Atomic Red Team execution
 -> Windows telemetry
 -> Winlogbeat
 -> Elasticsearch
@@ -40,7 +40,7 @@ User UI
 
 The frontend is a Next.js application that provides:
 
-- MITRE ATT&CK technique and Atomic test selection
+- MITRE ATT&CK technique and Red Canary Atomic Red Team test selection
 - an execution console for remote orchestration
 - Elastic telemetry review
 - AI-assisted KQL generation and explanation
@@ -53,9 +53,9 @@ The UI does not execute attacks directly against targets. It triggers backend ro
 The backend responsibilities are split across server routes:
 
 - `GET /api/atomic-tests`
-  - discovers or caches available Atomic Red Team tests through the configured execution bridge
+  - discovers or caches available Red Canary Atomic Red Team tests through the configured execution bridge
 - `POST /api/run-attack`
-  - launches the selected Atomic Red Team test through the Kali-to-Windows path
+  - launches the selected Red Canary Atomic Red Team test through the Kali-to-Windows path
 - `GET /api/logs`
   - retrieves execution-related telemetry from Elasticsearch
 - `POST /api/detection`
@@ -92,7 +92,7 @@ This preserves a realistic operator path while keeping execution logic separate 
 
 ## Atomic Red Team Execution
 
-Atomic Red Team provides the technique-aligned test content used for validation.
+Red Canary Atomic Red Team provides the technique-aligned test content used for validation.
 
 Execution flow:
 
@@ -138,6 +138,20 @@ Design goals:
 - explain the logic in analyst-friendly language
 - keep detections aligned to observed behavior and MITRE technique intent
 
+## AI Assistant Experience
+
+Beyond query generation, the assistant is intended to act as an analyst copilot inside the detection workflow.
+
+It can help:
+
+- explain what a selected ATT&CK technique is doing from a detection perspective
+- summarize execution-related telemetry returned from Elasticsearch
+- point analysts toward the fields and events that matter most
+- translate observed behavior into reviewable Elastic KQL
+- support iterative refinement when the first draft needs tuning
+
+This keeps the workflow grounded in telemetry and ATT&CK context instead of treating AI as an opaque black box.
+
 ## AI Validation Pipeline
 
 The AI validation pipeline helps refine telemetry relevance before detection guidance is surfaced:
@@ -152,7 +166,7 @@ The AI validation pipeline helps refine telemetry relevance before detection gui
 
 Current implementation support:
 
-- Windows attack execution through Atomic Red Team over Evil-WinRM
+- Windows attack execution through Red Canary Atomic Red Team over Evil-WinRM
 - Elastic and Kibana telemetry review
 - KQL generation for Elastic workflows
 
